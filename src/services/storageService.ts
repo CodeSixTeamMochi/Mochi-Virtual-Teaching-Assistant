@@ -1,12 +1,13 @@
+import { apiFetch } from "@/auth/iam";
 import { Lesson, LessonFormData, LessonItem } from '@/types/lesson';
 
 // CHANGED: Added the Base API URL (pointing to your Flask app)
-const API_URL = 'http://localhost:5000/api';
+const API_URL = '/api';
 
 // Get all lessons
 // CHANGED: Now fetches from Backend API instead of localStorage
 export const getLessons = async (): Promise<Lesson[]> => {
-  const response = await fetch(`${API_URL}/lessons`);
+  const response = await apiFetch(`${API_URL}/lessons`);
   if (!response.ok) throw new Error('Failed to fetch lessons');
   return response.json();
 };
@@ -14,7 +15,7 @@ export const getLessons = async (): Promise<Lesson[]> => {
 // Get single lesson by ID
 // CHANGED: Now fetches a specific ID from the DB
 export const getLessonById = async (id: string): Promise<Lesson | undefined> => {
-  const response = await fetch(`${API_URL}/lessons/${id}`);
+  const response = await apiFetch(`${API_URL}/lessons/${id}`);
   if (!response.ok) return undefined;
   return response.json();
 };
@@ -22,7 +23,7 @@ export const getLessonById = async (id: string): Promise<Lesson | undefined> => 
 // Create new lesson
 // CHANGED: Sends a POST request to save data in Neon
 export const createLesson = async (formData: LessonFormData): Promise<Lesson> => {
-  const response = await fetch(`${API_URL}/lessons`, {
+  const response = await apiFetch(`${API_URL}/lessons`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(formData),
@@ -34,7 +35,7 @@ export const createLesson = async (formData: LessonFormData): Promise<Lesson> =>
 // Update existing lesson
 // CHANGED: Sends a PUT request to the database
 export const updateLesson = async (id: string, formData: LessonFormData): Promise<Lesson | undefined> => {
-  const response = await fetch(`${API_URL}/lessons/${id}`, {
+  const response = await apiFetch(`${API_URL}/lessons/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(formData),
@@ -46,7 +47,7 @@ export const updateLesson = async (id: string, formData: LessonFormData): Promis
 // Delete lesson
 // CHANGED: Sends a DELETE request to remove rows from DB
 export const deleteLesson = async (id: string): Promise<boolean> => {
-  const response = await fetch(`${API_URL}/lessons/${id}`, {
+  const response = await apiFetch(`${API_URL}/lessons/${id}`, {
     method: 'DELETE',
   });
   return response.ok;
@@ -55,7 +56,7 @@ export const deleteLesson = async (id: string): Promise<boolean> => {
 // Mark lesson as done
 // CHANGED: Updates the 'is_completed' column in PostgreSQL
 export const markLessonAsDone = async (lessonId: string): Promise<void> => {
-  await fetch(`${API_URL}/lessons/${lessonId}/complete`, {
+  await apiFetch(`${API_URL}/lessons/${lessonId}/complete`, {
     method: 'PATCH',
   });
 };
@@ -64,7 +65,7 @@ export const markLessonAsDone = async (lessonId: string): Promise<void> => {
 // CHANGED: Logic is now handled by the 'getLessons' filter on the server side, 
 // but we fetch specific IDs if still needed for the UI
 export const getCompletedLessonIds = async (): Promise<string[]> => {
-  const response = await fetch(`${API_URL}/lessons/completed/ids`);
+  const response = await apiFetch(`${API_URL}/lessons/completed/ids`);
   if (!response.ok) return [];
   return response.json();
 };
@@ -72,7 +73,7 @@ export const getCompletedLessonIds = async (): Promise<string[]> => {
 // Reset single lesson progress
 // CHANGED: Updates database column 'is_completed' back to FALSE
 export const resetSingleLessonProgress = async (lessonId: string): Promise<void> => {
-  await fetch(`${API_URL}/lessons/${lessonId}/reset`, {
+  await apiFetch(`${API_URL}/lessons/${lessonId}/reset`, {
     method: 'PATCH',
   });
 };

@@ -1,8 +1,9 @@
+import { apiFetch } from "@/auth/iam";
 /**
  * Mochi Virtual Teaching Assistant - Frontend Service
  */
 
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000/api";
+const BACKEND_URL = "/api";
 
 const SAFETY_BLOCKLIST = [
   'gun', 'weapon', 'knife', 'sword', 'blood', 'gore', 'violence', 
@@ -59,7 +60,7 @@ export async function generateAIContent(query: string): Promise<GeneratedContent
   const isRestricted = SAFETY_BLOCKLIST.some(word => normalizedQuery.includes(word));
 
   try {
-    const response = await fetch(`${BACKEND_URL}/generate-content`, {
+    const response = await apiFetch(`${BACKEND_URL}/generate-content`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query: query }) 
@@ -104,7 +105,7 @@ export async function generateAIContent(query: string): Promise<GeneratedContent
  */
 export async function getSearchResults(query: string): Promise<VisualResult[]> {
   try {
-    const response = await fetch(`${BACKEND_URL}/visual-search`, {
+    const response = await apiFetch(`${BACKEND_URL}/visual-search`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query })

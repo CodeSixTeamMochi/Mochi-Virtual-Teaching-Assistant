@@ -1,3 +1,4 @@
+import { apiFetch } from "@/auth/iam";
 import { useState, useEffect } from 'react';
 import { BookOpen, Trash2, Image as ImageIcon } from 'lucide-react';
 
@@ -16,7 +17,7 @@ const ImageLibrary = () => {
     const fetchLibrary = async () => {
       try {
         // Adjust this URL if your backend runs on a different port
-        const response = await fetch('http://localhost:5000/api/library'); 
+        const response = await apiFetch('/api/library');
         const data = await response.json();
         setAssets(data);
       } catch (error) {
@@ -34,7 +35,7 @@ const ImageLibrary = () => {
     setAssets((prevAssets) => prevAssets.filter((asset) => asset.url !== urlToDelete));
 
     try {
-      const response = await fetch('http://localhost:5000/api/library/delete', {
+      const response = await apiFetch('/api/library/delete', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: urlToDelete }),

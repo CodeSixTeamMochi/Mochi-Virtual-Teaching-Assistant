@@ -1,3 +1,4 @@
+import { apiFetch } from "@/auth/iam";
 import { useState } from 'react';
 import { Play, Image, Film, ExternalLink, Heart } from 'lucide-react';
 import type { VisualResult } from '@/services/visualSearchService';
@@ -42,7 +43,7 @@ const VisualResultCard = ({ result, onClick, searchQuery = "Mochi Discovery" }: 
     setIsSaving(true);
 
     try {
-      const response = await fetch('http://localhost:5000/api/library/save', {
+      const response = await apiFetch('/api/library/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

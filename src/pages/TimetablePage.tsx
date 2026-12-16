@@ -1,3 +1,4 @@
+import { apiFetch } from "@/auth/iam";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { 
@@ -60,8 +61,8 @@ const TimetablePage = () => {
   const fetchData = async () => {
     try {
       const [slotsRes, notesRes] = await Promise.all([
-        fetch('http://localhost:5000/api/timetable'),
-        fetch('http://localhost:5000/api/timetable/notes')
+        apiFetch('/api/timetable'),
+        apiFetch('/api/timetable/notes')
       ]);
       if (slotsRes.ok) setSlots(await slotsRes.json());
       if (notesRes.ok) setNotes(await notesRes.json());
@@ -76,10 +77,10 @@ const TimetablePage = () => {
     if (!deleteConfirm.id) return;
     setIsSaving(true);
     const url = deleteConfirm.type === 'slot' 
-      ? `http://localhost:5000/api/timetable/${deleteConfirm.id}`
-      : `http://localhost:5000/api/timetable/notes/${deleteConfirm.id}`;
+      ? `/api/timetable/${deleteConfirm.id}`
+      : `/api/timetable/notes/${deleteConfirm.id}`;
     
-    const res = await fetch(url, { method: 'DELETE' });
+    const res = await apiFetch(url, { method: 'DELETE' });
     if (res.ok) {
       await fetchData();
       setDeleteConfirm({ show: false, type: 'slot', id: null });
@@ -91,8 +92,8 @@ const TimetablePage = () => {
   const handleSaveSlot = async () => {
     if (!currentSlot.subject) return;
     setIsSaving(true);
-    const url = isEditing ? `http://localhost:5000/api/timetable/${currentSlot.id}` : 'http://localhost:5000/api/timetable';
-    const res = await fetch(url, {
+    const url = isEditing ? `/api/timetable/${currentSlot.id}` : '/api/timetable';
+    const res = await apiFetch(url, {
       method: isEditing ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(currentSlot)
@@ -103,8 +104,8 @@ const TimetablePage = () => {
 
   const handleSaveNote = async () => {
     if (!noteInput.trim()) return;
-    const url = editingNoteId ? `http://localhost:5000/api/timetable/notes/${editingNoteId}` : 'http://localhost:5000/api/timetable/notes';
-    const res = await fetch(url, {
+    const url = editingNoteId ? `/api/timetable/notes/${editingNoteId}` : '/api/timetable/notes';
+    const res = await apiFetch(url, {
       method: editingNoteId ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content: noteInput })

@@ -12,7 +12,7 @@
 ![Flask](https://img.shields.io/badge/Flask-REST%20API-000000?logo=flask&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-UI-06B6D4?logo=tailwindcss&logoColor=white)
 ![Google Gemini](https://img.shields.io/badge/AI-Google%20Gemini-8E75B2?logo=googlegemini&logoColor=white)
-![WSO2 Asgardeo](https://img.shields.io/badge/Auth-WSO2%20Asgardeo-FF7300)
+![Choreo IAM](https://img.shields.io/badge/Auth-Choreo%20IAM-FF7300)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon%20Cloud-4169E1?logo=postgresql&logoColor=white)
 ![Neon](https://img.shields.io/badge/Neon-Serverless%20Postgres-00E599)
 
@@ -59,10 +59,9 @@ Punsith Wikramanayaka - [\[GitHub Link\]](https://github.com/PunsithR)
 
 ## Project Setup Instructions
 
-If you've been given access to this repository and the `.env` file, please follow these steps to get both the frontend and backend running locally.
+### 1. Configure Choreo IAM and the local database
 
-### 1. Environment Variables
-Before running the application, place the provided `.env` file in the root directory (or inside the `backend/` folder, depending on the agreed-upon configuration).
+Follow the [login-only setup guide](docs/choreo-iam.md) to configure the Development application, initialize an empty PostgreSQL test database and manually approve a teacher. The Flask app requires a separate `MOCHI_TEST_DATABASE_URL`. The previous shared Neon setup alone will no longer start the application.
 
 ### 2. Frontend Setup (React/Vite)
 You need [Node.js](https://nodejs.org/) installed on your computer.

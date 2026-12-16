@@ -1,3 +1,5 @@
+> For the local Choreo IAM rollout, follow [the login-only setup guide](docs/choreo-iam.md). The shared Neon instructions below apply to the previous setup.
+
 # 🚀 Mochi: Developer Setup & Database Guide
 
 Welcome to Phase 3 of Mochi backend development! We have migrated off local databases. We are now using a live **Neon Cloud PostgreSQL** database. This means we all share the exact same 40-student dataset. 

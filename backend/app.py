@@ -6,6 +6,7 @@ Unified entry point for all team blueprints, including Revision Games.
 import os
 from flask import Flask, jsonify
 from flask_cors import CORS
+from auth_middleware import configure_auth
 from dotenv import load_dotenv
 
 # Database
@@ -49,11 +50,15 @@ def create_app():
     except Exception as e:
         print(f"Warning: Could not load Visual Search config: {e}")
 
-    # Permissive CORS to handle React/Vite from any localhost port for the whole team
-    CORS(app, resources={r"/*": {"origins": "*"}},
-         supports_credentials=True,
+    configure_auth(app)
+    CORS(app, origins=[os.getenv("FRONTEND_URL", "http://localhost:8080")],
          methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
          allow_headers=["Content-Type", "Authorization"])
+
+    # Register before feature blueprints that also define /api/health.
+    @app.route("/api/health", methods=["GET"])
+    def health():
+        return jsonify({"status": "ok", "service": "mochi-backend-unified"})
 
     # Initialize AI (Visual Search)
     with app.app_context():
@@ -93,10 +98,6 @@ def create_app():
     @app.route('/')
     def home():
         return jsonify({"message": "Mochi Backend is Running with ALL team features!"})
-
-    @app.route("/api/health", methods=["GET"])
-    def health():
-        return jsonify({"status": "ok", "service": "mochi-backend-unified"})
 
     @app.route('/api/test-db')
     def test_db():

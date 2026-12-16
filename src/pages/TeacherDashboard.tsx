@@ -1,3 +1,5 @@
+import { apiFetch } from "@/auth/iam";
+import { useLogout } from '@/auth/useLogout';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Pencil, Trash2 } from 'lucide-react';
@@ -63,9 +65,9 @@ export default function TeacherDashboard() {
     const fetchDashboardData = async () => {
       try {
         const [statsRes, scheduleRes, announcementsRes] = await Promise.all([
-          fetch('http://localhost:5000/api/dashboard/stats'),
-          fetch('http://localhost:5000/api/dashboard/today-schedule'),
-          fetch('http://localhost:5000/api/dashboard/announcements')
+          apiFetch('/api/dashboard/stats'),
+          apiFetch('/api/dashboard/today-schedule'),
+          apiFetch('/api/dashboard/announcements')
         ]);
 
         if (statsRes.ok) setStats(await statsRes.json());
@@ -87,7 +89,7 @@ export default function TeacherDashboard() {
     setIsSubmitting(true);
     
     try {
-      const res = await fetch('http://127.0.0.1:5000/api/dashboard/announcements', {
+      const res = await apiFetch('/api/dashboard/announcements', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: announcementText })
@@ -113,7 +115,7 @@ export default function TeacherDashboard() {
   const handleDelete = async (id: number) => {
     if (!window.confirm("Delete this announcement?")) return;
     try {
-      const res = await fetch(`http://localhost:5000/api/dashboard/announcements/${id}`, {
+      const res = await apiFetch(`/api/dashboard/announcements/${id}`, {
         method: 'DELETE',
       });
       if (res.ok) {
@@ -137,7 +139,7 @@ const handleCancelEdit = () => {
 const handleSaveEdit = async (id: number) => {
   if (!editText.trim()) return;
   try {
-    const res = await fetch(`http://localhost:5000/api/dashboard/announcements/${id}`, {
+    const res = await apiFetch(`/api/dashboard/announcements/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: editText }),
@@ -153,7 +155,7 @@ const handleSaveEdit = async (id: number) => {
   }
 };
 
-  const handleLogout = () => navigate('/Index.tsx');
+  const handleLogout = useLogout();
   const scrollToComms = () => document.getElementById('parent-comms')?.scrollIntoView({ behavior: 'smooth' });
 
   if (isLoading) {

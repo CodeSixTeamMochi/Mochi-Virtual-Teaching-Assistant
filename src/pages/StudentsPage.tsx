@@ -1,3 +1,4 @@
+import { apiFetch } from "@/auth/iam";
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -17,7 +18,7 @@ export default function StudentsPage() {
 
   useEffect(() => {
     // Changed to localhost for consistency with Dashboard fix
-    fetch('http://localhost:5000/api/students')
+    apiFetch('/api/students')
       .then(res => res.json())
       .then(data => {
         setStudents(data);
@@ -33,7 +34,7 @@ export default function StudentsPage() {
     setStudents(prev => prev.map(s => s.id === id ? { ...s, status: newStatus } : s));
 
     try {
-      const response = await fetch(`http://localhost:5000/api/students/${id}/status`, {
+      const response = await apiFetch(`/api/students/${id}/status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus })

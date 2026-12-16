@@ -1,17 +1,18 @@
+import { apiFetch } from "@/auth/iam";
 // src/services/api.ts
 
-const API_BASE_URL = 'http://localhost:5000/api';
+const API_BASE_URL = '/api';
 
 // Emergency Contacts API
 export const emergencyContactsAPI = {
   getAll: async () => {
-    const response = await fetch(`${API_BASE_URL}/emergency-contacts`);
+    const response = await apiFetch(`${API_BASE_URL}/emergency-contacts`);
     if (!response.ok) throw new Error('Failed to fetch emergency contacts');
     return response.json();
   },
 
   add: async (contact: any) => {
-    const response = await fetch(`${API_BASE_URL}/emergency-contacts`, {
+    const response = await apiFetch(`${API_BASE_URL}/emergency-contacts`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(contact),
@@ -21,7 +22,7 @@ export const emergencyContactsAPI = {
   },
 
   update: async (id: string, contact: any) => {
-    const response = await fetch(`${API_BASE_URL}/emergency-contacts/${id}`, {
+    const response = await apiFetch(`${API_BASE_URL}/emergency-contacts/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(contact),
@@ -31,7 +32,7 @@ export const emergencyContactsAPI = {
   },
 
   delete: async (id: string) => {
-    const response = await fetch(`${API_BASE_URL}/emergency-contacts/${id}`, {
+    const response = await apiFetch(`${API_BASE_URL}/emergency-contacts/${id}`, {
       method: 'DELETE',
     });
     if (!response.ok) throw new Error('Failed to delete emergency contact');
@@ -42,13 +43,13 @@ export const emergencyContactsAPI = {
 // Medications API
 export const medicationsAPI = {
   getAll: async () => {
-    const response = await fetch(`${API_BASE_URL}/medications`);
+    const response = await apiFetch(`${API_BASE_URL}/medications`);
     if (!response.ok) throw new Error('Failed to fetch medications');
     return response.json();
   },
 
   add: async (medication: any) => {
-    const response = await fetch(`${API_BASE_URL}/medications`, {
+    const response = await apiFetch(`${API_BASE_URL}/medications`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(medication),
@@ -58,7 +59,7 @@ export const medicationsAPI = {
   },
 
   updateStatus: async (medicationId: string, status: 'pending' | 'seen' | 'completed') => {
-    const response = await fetch(`${API_BASE_URL}/medications/${medicationId}/status`, {
+    const response = await apiFetch(`${API_BASE_URL}/medications/${medicationId}/status`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status }),
@@ -71,19 +72,19 @@ export const medicationsAPI = {
 // Students API - THIS IS WHAT'S MISSING!
 export const studentsAPI = {
   getAll: async () => {
-    const response = await fetch(`${API_BASE_URL}/students`);
+    const response = await apiFetch(`${API_BASE_URL}/students`);
     if (!response.ok) throw new Error('Failed to fetch students');
     return response.json();
   },
 
   getHealthRecords: async () => {
-    const response = await fetch(`${API_BASE_URL}/students/health-records`);
+    const response = await apiFetch(`${API_BASE_URL}/students/health-records`);
     if (!response.ok) throw new Error('Failed to fetch student health records');
     return response.json();
   },
 
   addHealthRecord: async (data: { id: string; allergies: string; medicines: string }) => {
-    const response = await fetch(`${API_BASE_URL}/students/health`, {
+    const response = await apiFetch(`${API_BASE_URL}/students/health`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -93,7 +94,7 @@ export const studentsAPI = {
   },
 
   update: async (id: string, data: any) => {
-    const response = await fetch(`${API_BASE_URL}/students/${id}`, {
+    const response = await apiFetch(`${API_BASE_URL}/students/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -106,7 +107,7 @@ export const studentsAPI = {
 // Classrooms API
 export const classroomsAPI = {
   getAll: async () => {
-    const response = await fetch(`${API_BASE_URL}/classrooms`);
+    const response = await apiFetch(`${API_BASE_URL}/classrooms`);
     if (!response.ok) throw new Error('Failed to fetch classrooms');
     return response.json();
   },

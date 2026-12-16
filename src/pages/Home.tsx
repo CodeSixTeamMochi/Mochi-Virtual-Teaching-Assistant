@@ -1,15 +1,8 @@
-import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Image } from 'lucide-react';
-import { useAuthContext } from '@asgardeo/auth-react';
+import { Bell, Image, LogOut } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useLogout } from '@/auth/useLogout';
 import mochiAvatar from '@/assets/mochi-avatar-gif.gif';
-
-
-// TODO: Database Integration
-// When connecting to PostgreSQL database:
-// 1. Verify user session/token is valid
-// 2. Fetch user-specific data and preferences
-// 3. Load personalized dashboard content
 
 
 /* ☁️ Cloud component */
@@ -33,56 +26,10 @@ const SparkleDot = ({ style }: { style: React.CSSProperties }) => (
   />
 );
 
-//const Home = () => {
- // const navigate = useNavigate();
-
-  //useEffect(() => {
-    // Check if user is authenticated
-  //  const isAuthenticated = localStorage.getItem('isAuthenticated');
-  //  if (!isAuthenticated) {
-   //   navigate('/login');
-   // }
- // }, [navigate]);
-
- const Home = () => {
+const Home = () => {
   const navigate = useNavigate();
-  const { state, getIDToken, signIn } = useAuthContext();
-  const [userProfile, setUserProfile] = useState<any>(null);
+  const logout = useLogout();
 
-  useEffect(() => {
-    if (!state.isLoading && !state.isAuthenticated) {
-      signIn(); 
-    }
-  }, [state.isLoading, state.isAuthenticated, signIn]);
-
-  useEffect(() => {
-    const syncUser = async () => {
-      if (state.isAuthenticated) {
-        try {
-          const token = await getIDToken();
-          const response = await fetch("http://localhost:5000/api/auth/sync", {
-            method: "POST",
-            headers: { 
-              "Content-Type": "application/json",
-              "Authorization": `Bearer ${token}` 
-            },
-            body: JSON.stringify({
-               asgardeo_id: state.sub,
-               email: state.email,
-               first_name: state.displayName?.split(' ')[0] || "Mochi Guest", // Safe naming
-            })
-          });
-          const data = await response.json();
-          setUserProfile(data);
-        } catch (err) {
-          console.error("Sync Error:", err);
-        }
-      }
-    };
-    syncUser();
-  }, [state.isAuthenticated, getIDToken, state.sub, state.email, state.displayName]);
-
-  
   const features = [
     { id: 'visual-search', name: 'Visual Search', icon: Image },
     { id: 'Lessons', name: 'Lessons', icon: Image },
@@ -150,8 +97,21 @@ const SparkleDot = ({ style }: { style: React.CSSProperties }) => (
         <SparkleDot key={i} style={s} />
       ))}
       
-      {/* Notification Bell - Top Right */}
-      <div className="absolute top-6 right-6">
+      {/* Home actions */}
+      <div className="absolute top-6 right-6 z-10 flex items-center gap-3">
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={logout}
+          className="group h-12 rounded-xl border border-white bg-white/95 pl-2 pr-4 font-bold text-slate-800
+            shadow-md shadow-sky-900/10 hover:bg-white hover:text-sky-800 hover:shadow-lg hover:shadow-sky-900/15
+            focus-visible:ring-sky-700 motion-safe:transition-all motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0"
+        >
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-sky-100 text-sky-700 group-hover:bg-sky-200">
+            <LogOut aria-hidden="true" className="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
+          </span>
+          Sign out
+        </Button>
         <button 
         className="notification-bell"
         onClick={() => navigate('/health-data')}

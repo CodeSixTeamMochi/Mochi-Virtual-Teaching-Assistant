@@ -1,20 +1,17 @@
 import { createRoot } from "react-dom/client";
-import { AuthProvider } from "@asgardeo/auth-react";
-import App from "./App.tsx";
+import { AuthProvider } from "react-oidc-context";
+import { iam } from "./auth/iam";
+import { Session } from "./auth/Session";
 import "./index.css";
 
-
-const config = {
-    signInRedirectURL: "http://localhost:8080",
-    signOutRedirectURL: "http://localhost:8080",
-    clientID: "WDLaFpIBI3RE4BKqVJ93DXGBWfMa", // 👈 Replace with your Client ID
-    baseUrl: "https://api.eu.asgardeo.io/t/codesixteammochi", // 👈 Replace with your Org URL
-    scope: [ "openid", "profile" ]
-};
-
-
 createRoot(document.getElementById("root")!).render(
-    <AuthProvider config={config}>
-        <App />
+  iam ? (
+    <AuthProvider userManager={iam} onSigninCallback={user => {
+      const from = (user?.state as { from?: string })?.from;
+      const path = from && /^\/(?![/\\])/.test(from) ? from : "/home";
+      window.history.replaceState(null, "", path);
+    }}>
+      <Session />
     </AuthProvider>
+  ) : <p role="alert">Choreo login needs VITE_IAM_AUTHORITY, VITE_IAM_CLIENT_ID and VITE_IAM_AUDIENCE in .env.local.</p>
 );

@@ -5,7 +5,7 @@ Finalized API endpoints for the Revision Games feature.
 Connected to Neon PostgreSQL via the shared team db.py connection pool.
 """
 
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, g
 import json
 import psycopg2.extras
 from db import get_db_connection, release_db_connection  # Root team connection pool
@@ -32,7 +32,7 @@ def save_activity():
                 RETURNING game_id, title, created_at
                 """,
                 (
-                    1, # Default teacher_id for now
+                    g.teacher["teacher_id"],
                     data.get("name", "Untitled Game"),
                     data.get("description", ""),
                     json.dumps(data.get("questions", [])) # Stores the entire question array as JSONB

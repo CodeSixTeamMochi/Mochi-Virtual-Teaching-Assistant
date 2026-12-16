@@ -1,3 +1,4 @@
+import { apiFetch } from "@/auth/iam";
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -78,7 +79,7 @@ const CreateActivity = () => {
     setIsGenerating(true);
 
     try {
-      const response = await fetch('http://localhost:5000/api/revision/generate', {
+      const response = await apiFetch('/api/revision/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ gameTopic, subject, description })

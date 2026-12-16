@@ -1,9 +1,8 @@
-import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { LogIn, Sparkles, BookOpen, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { useAuthContext } from "@asgardeo/auth-react"; // 1. Added Asgardeo hook
+import { useAuth } from "react-oidc-context";
 import mochiGif from '@/assets/mochi-avatar-gif.gif';
 
 /* ☁️ Cloud component */
@@ -28,20 +27,10 @@ const SparkleDot = ({ style }: { style: React.CSSProperties }) => (
 );
 
 const Index = () => {
-  const navigate = useNavigate();
-  const { state, signIn } = useAuthContext(); // 2. Destructure tools
-
-  // 3. AUTO-REDIRECT: If they are already logged in, don't show the landing page
-  useEffect(() => {
-    if (state.isAuthenticated) {
-      navigate('/home');
-    }
-  }, [state.isAuthenticated, navigate]);
-
-  const handleLoginClick = () => {
-    // 🚀 THE BYPASS: Directly calls Asgardeo instead of navigating to /login
-    signIn(); 
-  };
+  const auth = useAuth();
+  const location = useLocation();
+  if (auth.isAuthenticated) return <Navigate to="/home" replace />;
+  const handleLoginClick = () => auth.signinRedirect({ state: { from: location.state?.from } });
 
   return (
     <div className="relative min-h-screen overflow-hidden flex flex-col items-center justify-center">
@@ -106,15 +95,17 @@ const Index = () => {
           </Badge>
         </div>
 
-        {/* 4. UPDATED LOGIN BUTTON: Removed Link, Added onClick handler */}
+        {location.search === "?logout=local" && (
+          <p role="alert">Signed out locally. Your Choreo session may still be active.</p>
+        )}
         <Button
           size="lg"
           onClick={handleLoginClick}
-          disabled={state.isLoading}
+          disabled={auth.isLoading}
           className="rounded-full px-8 text-base font-bold shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
         >
           <LogIn className="w-5 h-5 mr-1" />
-          {state.isLoading ? 'Connecting...' : 'Teacher Login'}
+          {auth.isLoading ? 'Connecting...' : 'Teacher Login'}
         </Button>
       </main>
 

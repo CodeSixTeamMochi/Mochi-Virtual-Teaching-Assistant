@@ -1,9 +1,7 @@
+import { apiFetch } from "@/auth/iam";
 // src/services/aiLessonService.ts
 import { createLesson } from './storageService';
 import { Lesson, LessonFormData } from '@/types/lesson';
-
-// Point to your Flask backend
-const FLASK_API_URL = import.meta.env.VITE_FLASK_API_URL || 'http://localhost:5000';
 
 export interface AIGenerationRequest {
   topic: string;
@@ -23,7 +21,7 @@ export const generateLessonWithAI = async (
   const { topic, itemCount = 5 } = request;
 
   try {
-    const response = await fetch(`${FLASK_API_URL}/api/generate-lesson`, {
+    const response = await apiFetch(`/api/generate-lesson`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ topic, item_count: itemCount }),

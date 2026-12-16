@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { apiFetch } from "@/auth/iam";
 
 export interface MochiResponse {
     transcription: string;
@@ -17,7 +17,7 @@ export interface ChatMessage {
     text: string;
 }
 
-const API_BASE_URL = 'http://localhost:5000/api';
+const API_BASE_URL = '/api';
 
 export const chatWithMochi = async (audioBlob: Blob, history: ChatMessage[], activeStudentId: string) => {
     
@@ -29,7 +29,7 @@ export const chatWithMochi = async (audioBlob: Blob, history: ChatMessage[], act
     
     formData.append("student_id", activeStudentId);
 
-    const response = await fetch('http://localhost:5000/api/chat-with-mochi', {
+    const response = await apiFetch('/api/chat-with-mochi', {
         method: 'POST',
         body: formData,
     });
@@ -38,7 +38,7 @@ export const chatWithMochi = async (audioBlob: Blob, history: ChatMessage[], act
 };
 
 export const logSuccessfulCorrection = async (studentId: string, word: string) => {
-    const response = await fetch(`${API_BASE_URL}/speech-assessments`, {
+    const response = await apiFetch(`${API_BASE_URL}/speech-assessments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -55,7 +55,7 @@ export const logSuccessfulCorrection = async (studentId: string, word: string) =
 
 export const logSpeechAssessment = async (studentId: string | number, score: number, details: string) => {
     try {
-        const response = await fetch(`${API_BASE_URL}/speech-assessments`, {
+        const response = await apiFetch(`${API_BASE_URL}/speech-assessments`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json', 
@@ -80,7 +80,7 @@ export const logSpeechAssessment = async (studentId: string | number, score: num
 
 export const fetchDynamicPhonetics = async (word: string) => {
     try {
-        const response = await fetch('http://localhost:5000/api/phonetics', {
+        const response = await apiFetch('/api/phonetics', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ word: word.toLowerCase() })

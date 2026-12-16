@@ -1,3 +1,4 @@
+import { apiFetch } from "@/auth/iam";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, ChevronLeft, ChevronRight, Plus, X, Pencil, Trash2, Loader2, Calendar as CalendarIcon, AlertCircle } from "lucide-react";
@@ -33,7 +34,7 @@ const CalendarPage = () => {
 
   const fetchEvents = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/events');
+      const res = await apiFetch('/api/events');
       if (res.ok) {
         const data = await res.json();
         setEvents(data);
@@ -78,8 +79,8 @@ const CalendarPage = () => {
     const eventPayload = { title: eventTitle, date: dateStr, time: "All Day", type: "activity" };
 
     try {
-      const url = isEditing ? `http://localhost:5000/api/events/${editingEventId}` : 'http://localhost:5000/api/events';
-      const res = await fetch(url, {
+      const url = isEditing ? `/api/events/${editingEventId}` : '/api/events';
+      const res = await apiFetch(url, {
         method: isEditing ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(eventPayload)
@@ -105,7 +106,7 @@ const CalendarPage = () => {
     if (!eventToDelete) return;
     setIsSaving(true);
     try {
-      const res = await fetch(`http://localhost:5000/api/events/${eventToDelete}`, { method: 'DELETE' });
+      const res = await apiFetch(`/api/events/${eventToDelete}`, { method: 'DELETE' });
       if (res.ok) {
         await fetchEvents();
         setIsDeleteModalOpen(false);

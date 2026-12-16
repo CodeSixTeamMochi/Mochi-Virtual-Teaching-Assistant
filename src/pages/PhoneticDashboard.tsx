@@ -1,3 +1,4 @@
+import { apiFetch } from "@/auth/iam";
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Mic, AlertTriangle, Users, MessageSquare} from "lucide-react";
@@ -6,7 +7,6 @@ import { Card } from "@/components/ui/card";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
-import axios from 'axios';
 
 const PhoneticDashboard = () => {
 
@@ -25,14 +25,14 @@ const PhoneticDashboard = () => {
         const fetchData = async () => {
             try {
                 // Fetch the full classroom roster
-                const rosterResponse = await axios.get('http://localhost:5000/api/students');
+                const rosterResponse = await apiFetch('/api/students');
                 
-                const namesOnly = rosterResponse.data.map((student: any) => student.name);
+                const namesOnly = (await rosterResponse.json()).map((student: any) => student.name);
                 setStudents(namesOnly);
 
                 // Fetch the actual assessment logs for the Cards & Graph
-                const assessmentResponse = await axios.get('http://localhost:5000/api/speech-assessments');
-                setAssessments(assessmentResponse.data);
+                const assessmentResponse = await apiFetch('/api/speech-assessments');
+                setAssessments(await assessmentResponse.json());
                 
                 setLoading(false);
             } catch (error) {

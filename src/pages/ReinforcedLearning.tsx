@@ -1,3 +1,4 @@
+import { apiFetch } from "@/auth/iam";
 import React, { useState, useRef, useEffect } from 'react';
 import { chatWithMochi, logSuccessfulCorrection, logSpeechAssessment, ChatMessage } from '../services/ReinforcedLearningService';
 import MochiAvatar from '../components/ReinforcedLearning/MochiAvatar';
@@ -40,7 +41,7 @@ export default function ReinforcedLearning() {
   useEffect(() => {
     const fetchRoster = async () => {
       try {
-        const response = await fetch('http://localhost:5000/api/students');
+        const response = await apiFetch('/api/students');
         const data = await response.json();
         setRoster(data);
         if (data.length > 0){
