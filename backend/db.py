@@ -1,4 +1,5 @@
 import os
+from flask import g, has_request_context
 from psycopg2 import pool
 from dotenv import load_dotenv
 
@@ -14,8 +15,13 @@ db_pool = pool.ThreadedConnectionPool(1, 10, dsn=database_url)
 
 
 def get_db_connection():
+    if has_request_context() and "preview_connection" in g:
+        return g.preview_connection
     return db_pool.getconn()
 
 
 def release_db_connection(conn):
+    # The preview transaction is owned by the Flask request.
+    if has_request_context() and conn is g.get("preview_connection"):
+        return
     db_pool.putconn(conn)

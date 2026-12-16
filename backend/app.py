@@ -7,10 +7,9 @@ import os
 from flask import Flask, jsonify
 from flask_cors import CORS
 from auth_middleware import configure_auth
+from neon_preview import configure_preview
 from dotenv import load_dotenv
 
-# Database
-from db import get_db_connection, release_db_connection
 
 # ---------------------------------------------------------
 # Import Team Blueprints 
@@ -51,8 +50,9 @@ def create_app():
         print(f"Warning: Could not load Visual Search config: {e}")
 
     configure_auth(app)
+    configure_preview(app)
     CORS(app, origins=[os.getenv("FRONTEND_URL", "http://localhost:8080")],
-         methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+         methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
          allow_headers=["Content-Type", "Authorization"])
 
     # Register before feature blueprints that also define /api/health.
@@ -99,28 +99,9 @@ def create_app():
     def home():
         return jsonify({"message": "Mochi Backend is Running with ALL team features!"})
 
-    @app.route('/api/test-db')
-    def test_db():
-        conn = get_db_connection()
-        try:
-            cursor = conn.cursor()
-            cursor.execute("SELECT count(*) FROM students;")
-            count = cursor.fetchone()[0]
-            cursor.close()
-            
-            return jsonify({
-                "status": "success", 
-                "message": f"Connected! Found {count} students in the cloud database."
-            })
-        except Exception as e:
-            return jsonify({"status": "error", "message": str(e)}), 500
-        finally:
-            if conn:
-                release_db_connection(conn)
-
     return app
 
 if __name__ == '__main__':
     app = create_app()
     print("Starting main Flask server on http://localhost:5000")
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    app.run(debug=False, host="127.0.0.1", port=5000)

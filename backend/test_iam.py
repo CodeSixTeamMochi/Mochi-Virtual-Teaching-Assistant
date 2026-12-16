@@ -11,7 +11,7 @@ from flask import Flask, g
 from auth_middleware import configure_auth
 
 
-class LoginTests(unittest.TestCase):
+class SignedTokenTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -27,11 +27,6 @@ class LoginTests(unittest.TestCase):
         keys = patch("jwt.PyJWKClient.fetch_data", return_value={"keys": [self.jwk]})
         keys.start()
         self.addCleanup(keys.stop)
-        self.app = Flask(__name__)
-        configure_auth(self.app)
-        self.app.add_url_rule("/api/health", "health", lambda: "ok")
-        self.app.add_url_rule("/api/private", "private", lambda: g.teacher)
-        self.client = self.app.test_client()
 
     def headers(self, **overrides):
         claims = dict(iss="https://iam.example", aud="https://mochi-api.example.com", sub="test-user",
@@ -39,6 +34,16 @@ class LoginTests(unittest.TestCase):
         claims.update(overrides)
         token = jwt.encode(claims, self.key, algorithm="RS256", headers={"kid": "test"})
         return {"Authorization": "Bearer " + token}
+
+
+class LoginTests(SignedTokenTestCase):
+    def setUp(self):
+        super().setUp()
+        self.app = Flask(__name__)
+        configure_auth(self.app)
+        self.app.add_url_rule("/api/health", "health", lambda: "ok")
+        self.app.add_url_rule("/api/private", "private", lambda: g.account)
+        self.client = self.app.test_client()
 
     def test_public_and_protected(self):
         self.assertEqual(self.client.get("/api/health").status_code, 200)
@@ -54,15 +59,32 @@ class LoginTests(unittest.TestCase):
         headers["Authorization"] = headers["Authorization"].rsplit(".", 1)[0] + ".AAAA"
         self.assertEqual(self.client.get("/api/private", headers=headers).status_code, 401)
 
-    @patch("auth_middleware.find_teacher")
+    @patch("auth_middleware.find_account")
     def test_approval(self, lookup):
         lookup.return_value = None
         self.assertEqual(self.client.get("/api/private", headers=self.headers(scope="openid")).status_code, 403)
         lookup.assert_not_called()
         self.assertEqual(self.client.get("/api/private", headers=self.headers()).status_code, 403)
         lookup.assert_called_once_with("test-user")
-        lookup.return_value = {"teacher_id": 42}
+        lookup.return_value = {"teacher_id": 42, "role": "teacher"}
         self.assertEqual(self.client.get("/api/private", headers=self.headers()).json, lookup.return_value)
+
+
+    @patch("auth_middleware.find_account")
+    def test_signed_scopes_must_match_account(self, lookup):
+        for role, scope, status in [
+            ("admin", "mochi:access mochi:admin", 200),
+            ("admin", "mochi:access", 403),
+            ("admin", "mochi:access mochi:admin-extra", 403),
+            ("admin", "mochi:admin", 403),
+            ("admin", ["mochi:access", "mochi:admin"], 403),
+            ("teacher", "mochi:access mochi:admin", 403),
+            ("teacher", "mochi:access", 200),
+        ]:
+            with self.subTest(role=role, scope=scope):
+                lookup.return_value = {"role": role, "teacher_id": 42}
+                response = self.client.get("/api/private", headers=self.headers(scope=scope, role="admin"))
+                self.assertEqual(response.status_code, status)
 
 
 if __name__ == "__main__":

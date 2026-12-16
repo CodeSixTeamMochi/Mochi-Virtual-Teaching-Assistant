@@ -6,10 +6,12 @@ import { Pencil, Trash2 } from 'lucide-react';
 
 // --- TYPES FOR BACKEND DATA ---
 interface DashboardStats {
+  role: "teacher" | "admin";
   totalStudents: number;
   presentToday: number;
   activitiesDone: number;
-  pendingMsgs: number;
+  pendingMsgs: number | null;
+  revisionGames?: number;
 }
 
 interface ScheduleItem {
@@ -181,7 +183,7 @@ const handleSaveEdit = async (id: number) => {
               <div className="text-[17px] font-black text-[#1e293b] font-nunito">Mochi Dashboard</div>
               <div className="text-[12px] font-bold text-[#0891b2] flex items-center gap-1">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                <span>{greeting}</span> ☀️, Teacher!
+                <span>{greeting}</span> ☀️, {stats?.role === 'admin' ? 'Admin' : 'Teacher'}!
               </div>
             </div>
           </div>
@@ -259,7 +261,7 @@ const handleSaveEdit = async (id: number) => {
             <div>
               <div className="text-[11px] font-bold text-[#94a3b8] uppercase tracking-wide">Activities Done</div>
               <div className="text-[26px] font-black text-[#1e293b] leading-[1.1] font-nunito">{stats?.activitiesDone || 0}</div>
-              <div className="text-[11px] text-[#94a3b8] mt-[1px]">Daily goal updated</div>
+              <div className="text-[11px] text-[#94a3b8] mt-[1px]">Revision scores</div>
             </div>
           </div>
           <div className="bg-white rounded-[14px] p-4 shadow-[0_1px_4px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.05)] border border-[#e2e8f0] flex items-center gap-3.5 hover:-translate-y-0.5 hover:shadow-md transition-all">
@@ -268,7 +270,7 @@ const handleSaveEdit = async (id: number) => {
             </div>
             <div>
               <div className="text-[11px] font-bold text-[#94a3b8] uppercase tracking-wide">Pending Reminders</div>
-              <div className="text-[26px] font-black text-[#1e293b] leading-[1.1] font-nunito">{stats?.pendingMsgs || 0}</div>
+              <div className="text-[26px] font-black text-[#1e293b] leading-[1.1] font-nunito">{stats?.pendingMsgs ?? '—'}</div>
               <div className="text-[11px] text-[#94a3b8] mt-[1px]">Parent messages</div>
             </div>
           </div>
@@ -278,7 +280,7 @@ const handleSaveEdit = async (id: number) => {
             </div>
             <div>
               <div className="text-[11px] font-bold text-[#94a3b8] uppercase tracking-wide">Revision Games</div>
-              <div className="text-[26px] font-black text-[#1e293b] leading-[1.1] font-nunito">5</div>
+              <div className="text-[26px] font-black text-[#1e293b] leading-[1.1] font-nunito">{stats?.revisionGames ?? 5}</div>
               <div className="text-[11px] text-[#94a3b8] mt-[1px]">Ready to play</div>
             </div>
           </div>

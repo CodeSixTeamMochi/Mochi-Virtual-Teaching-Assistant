@@ -8,6 +8,7 @@ Connected to Neon PostgreSQL via the shared team db.py connection pool.
 from flask import Blueprint, request, jsonify, g
 import json
 import psycopg2.extras
+from access import scope_params, can_write_student
 from db import get_db_connection, release_db_connection  # Root team connection pool
 from .gemini_services import generate_questions, generate_feedback
 
@@ -32,7 +33,7 @@ def save_activity():
                 RETURNING game_id, title, created_at
                 """,
                 (
-                    g.teacher["teacher_id"],
+                    g.account["teacher_id"],
                     data.get("name", "Untitled Game"),
                     data.get("description", ""),
                     json.dumps(data.get("questions", [])) # Stores the entire question array as JSONB
@@ -60,7 +61,7 @@ def get_recent_activities():
     conn = get_db_connection()
     try:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-            cur.execute("SELECT * FROM revision_games ORDER BY created_at DESC")
+            cur.execute("SELECT * FROM revision_games WHERE %s OR teacher_id = %s ORDER BY created_at DESC", scope_params())
             rows = cur.fetchall()
             
             # Format rows for JSON serialization
@@ -124,11 +125,19 @@ def save_progress():
     conn = get_db_connection()
     try:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            if not can_write_student(cur, data.get("student_id")):
+                return jsonify(error="Student not found"), 404
+            cur.execute("""
+                SELECT 1 FROM revision_games WHERE game_id = %s AND (%s OR teacher_id = %s)
+                FOR SHARE
+            """, (data.get("game_id"), *scope_params()))
+            if not cur.fetchone():
+                return jsonify(error="Game not found"), 404
             cur.execute(
                 """
                 INSERT INTO revision_scores (student_id, game_id, score)
                 VALUES (%s, %s, %s)
-                RETURNING score_id, completed_at
+                RETURNING *
                 """,
                 (
                     data['student_id'],
@@ -139,7 +148,7 @@ def save_progress():
             res = cur.fetchone()
             conn.commit()
             
-            if res['completed_at']:
+            if res.get('completed_at'):
                 res['completed_at'] = res['completed_at'].isoformat()
                 
             return jsonify(res), 201

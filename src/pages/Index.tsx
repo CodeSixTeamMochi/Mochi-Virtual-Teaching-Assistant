@@ -3,6 +3,8 @@ import { LogIn, Sparkles, BookOpen, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from "react-oidc-context";
+import type { SignInRole } from '@/auth/signInRole';
+import { adminScope } from '@/auth/iam';
 import mochiGif from '@/assets/mochi-avatar-gif.gif';
 
 /* ☁️ Cloud component */
@@ -30,7 +32,10 @@ const Index = () => {
   const auth = useAuth();
   const location = useLocation();
   if (auth.isAuthenticated) return <Navigate to="/home" replace />;
-  const handleLoginClick = () => auth.signinRedirect({ state: { from: location.state?.from } });
+  const signIn = (requestedRole: SignInRole) => auth.signinRedirect({
+    scope: requestedRole === "admin" ? adminScope : undefined,
+    state: { from: location.state?.from, requestedRole },
+  });
 
   return (
     <div className="relative min-h-screen overflow-hidden flex flex-col items-center justify-center">
@@ -100,12 +105,16 @@ const Index = () => {
         )}
         <Button
           size="lg"
-          onClick={handleLoginClick}
+          onClick={() => signIn("teacher")}
           disabled={auth.isLoading}
           className="rounded-full px-8 text-base font-bold shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
         >
           <LogIn className="w-5 h-5 mr-1" />
-          {auth.isLoading ? 'Connecting...' : 'Teacher Login'}
+          {auth.isLoading ? 'Connecting...' : 'Sign in'}
+        </Button>
+        <Button variant="link" size="sm" className="-mt-4 text-slate-700"
+          disabled={auth.isLoading} onClick={() => signIn("admin")}>
+          Admin sign in
         </Button>
       </main>
 

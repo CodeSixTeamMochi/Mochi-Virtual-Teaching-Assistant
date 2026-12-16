@@ -1,4 +1,5 @@
 from flask import Blueprint, jsonify
+from access import scope_params
 from db import get_db_connection, release_db_connection
 
 classrooms_bp = Blueprint('classrooms', __name__)
@@ -12,8 +13,9 @@ def get_classrooms():
         cursor.execute("""
             SELECT classroom_id, room_number
             FROM classrooms
+            WHERE %s OR teacher_id = %s
             ORDER BY room_number
-        """)
+        """, scope_params())
         classrooms = cursor.fetchall()
         cursor.close()
         

@@ -1,10 +1,11 @@
 import json
-from flask import request, jsonify
+from flask import g, request, jsonify
 from . import rl_bp
 from .services import generate_mochi_reply
 from .services import get_or_create_phonetic_data
 
 # Import your database connection from the root db.py file
+from access import scope_params, VISIBLE_STUDENTS, can_write_student
 from db import get_db_connection, release_db_connection
 
 @rl_bp.route('/chat-with-mochi', methods=['POST'])
@@ -12,14 +13,6 @@ def chat_with_mochi():
     history_json = request.form.get('history', '[]')
     past_messages = json.loads(history_json)
     
-    raw_student_id = request.form.get('student_id')
-
-    try:
-        student_id = int(raw_student_id) 
-    except (TypeError, ValueError):
-        print(f"WARNING: React did not send a valid student_id (Received: {raw_student_id}). Defaulting to 1.")
-        student_id = 1
-
     if 'audio' not in request.files:
         return jsonify({"error": "No audio provided"}), 400
 
@@ -42,16 +35,17 @@ def get_speech_assessments():
     try:
         cursor = conn.cursor()
         
-        # Dynamically generating an ID to bypass the schema mismatch
-        cursor.execute("""
+        # The shared legacy table lacks an ID. Preview IDs are display-only.
+        assessment_id = "row_number() OVER (ORDER BY sa.student_id)" if g.account.get("read_only") else "sa.id"
+        cursor.execute(f"""
             SELECT 
-                row_number() OVER () AS id,
-                sa.score, 
+                {assessment_id} AS id,
+                sa.score::float AS score,
                 sa.comments, 
                 st.name AS student_name 
             FROM speech_assessments sa
-            JOIN students st ON sa.student_id = st.student_id;
-        """)
+            JOIN ({VISIBLE_STUDENTS}) st ON sa.student_id = st.student_id
+        """, scope_params())
 
         columns = [desc[0] for desc in cursor.description]
         records = [dict(zip(columns, row)) for row in cursor.fetchall()]
@@ -67,10 +61,12 @@ def log_successful_assessment():
     conn = get_db_connection()
     try:
         data = request.get_json()
-        student_id = data.get('student_id', 1)
+        student_id = data.get('student_id')
         score = data.get('score', 100)
         comments = data.get('comments', 'Successfully pronounced word!')
         cursor = conn.cursor()
+        if not can_write_student(cursor, student_id):
+            return jsonify(error="Student not found"), 404
         cursor.execute("""
             INSERT INTO speech_assessments (student_id, score, comments)
             VALUES (%s, %s, %s)
@@ -95,11 +91,13 @@ def update_assessment(id):
 
         cursor = conn.cursor()
 
-        cursor.execute("""
+        cursor.execute(f"""
             UPDATE speech_assessments
             SET comments = comments || %s
-            WHERE id = %s
-        """, (new_comment_addition, id))
+            WHERE id = %s AND student_id IN (SELECT student_id FROM ({VISIBLE_STUDENTS}) s)
+        """, (new_comment_addition, id, *scope_params()))
+        if not cursor.rowcount:
+            return jsonify(error="Assessment not found"), 404
 
         conn.commit()
         cursor.close()
@@ -115,7 +113,12 @@ def delete_assessment(id):
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        cursor.execute("DELETE FROM speech_assessments WHERE id = %s", (id,))
+        cursor.execute(f"""
+            DELETE FROM speech_assessments WHERE id = %s
+            AND student_id IN (SELECT student_id FROM ({VISIBLE_STUDENTS}) s)
+        """, (id, *scope_params()))
+        if not cursor.rowcount:
+            return jsonify(error="Assessment not found"), 404
         conn.commit()
         cursor.close()
         return jsonify({"message": "Successfully deleted!"})
@@ -124,28 +127,6 @@ def delete_assessment(id):
         return jsonify({"error": str(e)}), 500
     finally:
         release_db_connection(conn)
-
-@rl_bp.route('/students', methods=['GET'])
-def get_classroom_roster():
-    conn = get_db_connection()
-    try:
-        cursor = conn.cursor()
-        
-        # 1. Ask the database for BOTH the ID and the Name
-        cursor.execute("SELECT student_id, name FROM students ORDER BY name ASC;")
-        
-        # 2. Package them into a neat dictionary for React
-        columns = [desc[0] for desc in cursor.description]
-        records = [dict(zip(columns, row)) for row in cursor.fetchall()]
-        
-        cursor.close()
-        return jsonify(records)
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-    finally:
-        release_db_connection(conn)
-
-from flask import request, jsonify
 
 @rl_bp.route('/phonetics', methods=['POST'])
 def get_dynamic_phonetics():

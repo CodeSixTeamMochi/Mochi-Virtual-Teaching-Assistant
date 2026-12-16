@@ -1,6 +1,6 @@
 import { apiFetch } from "@/auth/iam";
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 
 interface Student {
   id: number;
@@ -10,11 +10,12 @@ interface Student {
 
 export default function StudentsPage() {
   const navigate = useNavigate();
+  const { readOnly } = useOutletContext<{ readOnly: boolean }>();
   const [students, setStudents] = useState<Student[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   // Calculate stats dynamically
-  const presentCount = students.filter(s => s.status === 'Present').length;
+  const presentCount = students.filter(s => s.status?.toLowerCase() === 'present').length;
 
   useEffect(() => {
     // Changed to localhost for consistency with Dashboard fix
@@ -93,9 +94,10 @@ export default function StudentsPage() {
                 </div>
                 
                 <button 
+                  disabled={readOnly}
                   onClick={() => toggleStatus(student.id, student.status)}
                   className={`px-4 py-1.5 rounded-full text-[12px] font-bold transition-all active:scale-95 ${
-                    student.status === 'Present' 
+                    student.status?.toLowerCase() === 'present'
                       ? 'bg-[#dcfce7] text-[#16a34a] hover:bg-[#bbf7d0]' 
                       : 'bg-[#fee2e2] text-[#dc2626] hover:bg-[#fecaca]'
                   }`}

@@ -7,20 +7,26 @@ from jwt import PyJWKClient
 from jwt.exceptions import PyJWKClientConnectionError
 
 
-def find_teacher(subject):
+ADMIN_SCOPE = "mochi:admin"
+
+
+def find_account(subject):
     from db import get_db_connection, release_db_connection
 
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
             cursor.execute("""
-                SELECT u.user_id, u.first_name, t.teacher_id
-                FROM users u JOIN teachers t ON t.user_id = u.user_id
-                WHERE u.asgardeo_id = %s AND lower(u.role) = 'teacher'
+                SELECT u.user_id, u.first_name, t.teacher_id, lower(u.role)
+                FROM users u LEFT JOIN teachers t ON t.user_id = u.user_id
+                WHERE u.asgardeo_id = %s
+                  AND (lower(u.role) = 'admin'
+                       OR (lower(u.role) = 'teacher' AND t.teacher_id IS NOT NULL))
+                LIMIT 2
             """, (subject,))
             row = cursor.fetchone()
-            if row:
-                return dict(user_id=row[0], first_name=row[1], teacher_id=row[2])
+            if row and cursor.fetchone() is None:
+                return dict(user_id=row[0], first_name=row[1], teacher_id=row[2], role=row[3])
     finally:
         release_db_connection(conn)
 
@@ -33,6 +39,8 @@ def configure_auth(app):
     if not (issuer and issuer.startswith("https://") and audience and
             jwks and jwks.startswith("https://") and scope):
         raise RuntimeError("Configure IAM_ISSUER, IAM_JWKS_URL, IAM_AUDIENCE and IAM_REQUIRED_SCOPE")
+    if scope == ADMIN_SCOPE:
+        raise RuntimeError("IAM_REQUIRED_SCOPE must be distinct from the Admin scope")
     keys = PyJWKClient(jwks, timeout=5)
 
     @app.before_request
@@ -53,13 +61,20 @@ def configure_auth(app):
         except (jwt.PyJWTError, ValueError, TypeError):
             return jsonify(error="Invalid or expired access token"), 401
 
-        permissions = claims.get("scope", "")
-        if not isinstance(permissions, str) or scope not in permissions.split():
+        raw_scope = claims.get("scope")
+        permissions = raw_scope.split(" ") if isinstance(raw_scope, str) else []
+        if scope not in permissions:
             return jsonify(error="Missing Mochi permission"), 403
         try:
-            g.teacher = find_teacher(claims["sub"])
+            account = find_account(claims["sub"])
         except Exception:
-            app.logger.exception("Teacher lookup failed")
-            return jsonify(error="Teacher directory unavailable"), 503
-        if not g.teacher:
-            return jsonify(error="Teacher approval required"), 403
+            app.logger.exception("Account lookup failed")
+            return jsonify(error="Account directory unavailable"), 503
+        if not account:
+            return jsonify(error="Account approval required"), 403
+
+        expected_role = "admin" if ADMIN_SCOPE in permissions else "teacher"
+        if account["role"] != expected_role:
+            return jsonify(error="Account role and IAM permissions disagree"), 403
+        g.subject = claims["sub"]
+        g.account = account

@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { rememberSignInRole } from "./signInRole";
 import { TeacherAccess } from "./TeacherAccess";
 import { apiFetch, TeacherAccessDenied } from "./iam";
 
@@ -24,9 +25,10 @@ function openPrivatePage() {
   );
 }
 
-describe("teacher-only routes", () => {
+describe("role-specific sign in", () => {
   afterEach(() => {
     cleanup();
+    sessionStorage.clear();
     vi.resetAllMocks();
     auth.isAuthenticated = true;
   });
@@ -38,11 +40,27 @@ describe("teacher-only routes", () => {
     expect(apiFetch).not.toHaveBeenCalled();
   });
 
-  it("requires the approved profile before mounting the page", async () => {
-    vi.mocked(apiFetch).mockResolvedValue(new Response());
+  it.each(["teacher", "admin"])("allows %s on the matching sign-in path", async role => {
+    rememberSignInRole({ requestedRole: role });
+    vi.mocked(apiFetch).mockResolvedValue(new Response(JSON.stringify({ role })));
     openPrivatePage();
     expect(screen.queryByText("Roster")).toBeNull();
     expect(await screen.findByText("Roster")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["admin", "teacher", "reserved for administrators"],
+    ["teacher", "admin", "choose Admin sign in"],
+    [undefined, "teacher", "choose the sign-in option"],
+  ])("blocks %s sign in with a %s profile even after reload", async (requestedRole, role, message) => {
+    rememberSignInRole({ requestedRole });
+    vi.mocked(apiFetch).mockImplementation(async () => new Response(JSON.stringify({ role })));
+    for (let attempt = 0; attempt < 2; attempt++) {
+      openPrivatePage();
+      expect(await screen.findByRole("alert")).toHaveTextContent(message!);
+      expect(screen.queryByText("Roster")).toBeNull();
+      cleanup();
+    }
   });
 
   it("denies an unprovisioned user without offering signup", async () => {

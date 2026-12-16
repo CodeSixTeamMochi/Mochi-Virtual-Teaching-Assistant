@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useOutletContext } from "react-router-dom";
 import Index from "./pages/Index";
 import { TeacherAccess } from "./auth/TeacherAccess";
 import Home from "./pages/Home";
@@ -30,6 +30,12 @@ import TimetablePage from "./pages/TimetablePage";
 
 const queryClient = new QueryClient();
 
+function DataPage({ page }: { page: "health" | "speech" }) {
+  const { readOnly } = useOutletContext<{ readOnly: boolean }>();
+  if (page === "health") return readOnly ? <HealthData /> : <HealthDataPage />;
+  return readOnly ? <PhoneticDashboard /> : <SpeechReportsPage />;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -49,8 +55,8 @@ const App = () => (
             <Route path="/dashboard" element={<TeacherDashboard />} />
             <Route path="/lessons" element={<LessonsPage />} />
             <Route path="/activities" element={<RevisionGames />} />
-            <Route path="/speech-reports" element={<SpeechReportsPage />} />
-            <Route path="/health" element={<HealthDataPage />} />
+            <Route path="/speech-reports" element={<DataPage page="speech" />} />
+            <Route path="/health" element={<DataPage page="health" />} />
             <Route path="/reminders" element={<RemindersPage />} />
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/students" element={<StudentsPage />} />

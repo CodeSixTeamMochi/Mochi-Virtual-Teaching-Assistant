@@ -4,6 +4,10 @@ const { VITE_IAM_AUTHORITY, VITE_IAM_CLIENT_ID, VITE_IAM_METADATA_URL, VITE_IAM_
 
 const apiOrigin = new URL(import.meta.env.VITE_FLASK_API_URL || "http://localhost:5000").origin;
 
+const baseScope = (import.meta.env.VITE_IAM_SCOPE || "openid profile email mochi:access")
+  .split(/\s+/).filter((scope: string) => scope && scope !== "mochi:admin").join(" ");
+export const adminScope = baseScope + " mochi:admin";
+
 export const iam = VITE_IAM_AUTHORITY && VITE_IAM_CLIENT_ID && VITE_IAM_AUDIENCE
   ? new UserManager({
       authority: VITE_IAM_AUTHORITY,
@@ -15,7 +19,7 @@ export const iam = VITE_IAM_AUTHORITY && VITE_IAM_CLIENT_ID && VITE_IAM_AUDIENCE
       disablePKCE: false,
       resource: VITE_IAM_AUDIENCE,
       extraTokenParams: { resource: VITE_IAM_AUDIENCE },
-      scope: import.meta.env.VITE_IAM_SCOPE || "openid profile email mochi:access",
+      scope: baseScope,
       userStore: new WebStorageStateStore({ store: window.sessionStorage }),
       automaticSilentRenew: false,
     })
@@ -41,7 +45,7 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
     throw new Error("Session expired");
   }
   if (response.status === 403) {
-    throw new TeacherAccessDenied("Teacher access denied");
+    throw new TeacherAccessDenied("Account access denied");
   }
   return response;
 }

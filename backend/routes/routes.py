@@ -1,4 +1,5 @@
 from flask import Blueprint, jsonify, request, g
+from access import scope_params, VISIBLE_STUDENTS
 from db import get_db_connection
 import psycopg2
 from psycopg2.extras import RealDictCursor
@@ -20,14 +21,31 @@ def get_stats():
     try:
         cursor = conn.cursor(cursor_factory=RealDictCursor)
         
-        # Using student_id based on your table image
-        cursor.execute("SELECT COUNT(student_id) as total FROM students")
-        total = cursor.fetchone()['total']
+        cursor.execute(f"""
+            SELECT COUNT(*) AS total,
+                   COUNT(*) FILTER (WHERE lower(to_jsonb(s)->>'status') = 'present') AS present
+            FROM ({VISIBLE_STUDENTS}) s
+        """, scope_params())
+        counts = cursor.fetchone()
+        total = counts['total']
+        present = counts['present'] if g.account.get("read_only") else total
         
-        # Fallback for present today (assuming all are present if status column is missing)
-        present = total 
-        
+        if g.account.get("read_only"):
+            cursor.execute(f"""
+                SELECT (SELECT count(*) FROM revision_scores rs
+                        JOIN ({VISIBLE_STUDENTS}) s USING (student_id)) AS completed,
+                       (SELECT count(*) FROM revision_games WHERE %s OR teacher_id = %s) AS games,
+                       CASE WHEN %s THEN
+                         (SELECT count(*) FROM reminders WHERE lower(status::text) IN ('pending', 'scheduled'))
+                       END AS pending
+            """, (*scope_params(), *scope_params(), g.account["role"] == "admin"))
+            activity = cursor.fetchone()
+            return jsonify(role=g.account["role"], totalStudents=total, presentToday=present,
+                           activitiesDone=activity["completed"], revisionGames=activity["games"],
+                           pendingMsgs=activity["pending"])
+
         return jsonify({
+            "role": g.account["role"],
             "totalStudents": total,
             "presentToday": present,
             "activitiesDone": 12,
@@ -147,7 +165,10 @@ def get_students():
     conn = get_db_connection()
     try:
         cursor = conn.cursor(cursor_factory=RealDictCursor)
-        cursor.execute("SELECT student_id as id, name, parent_id, classroom_id FROM students ORDER BY name ASC")
+        cursor.execute(f"""
+            SELECT student_id AS id, name, parent_id, classroom_id, to_jsonb(s)->>'status' AS status
+            FROM ({VISIBLE_STUDENTS}) s ORDER BY name
+        """, scope_params())
         students = cursor.fetchall()
         return jsonify(students)
     finally:
@@ -166,7 +187,7 @@ def manage_calendar_events():
     if request.method == 'GET':
         cursor.execute("""
             SELECT id, title, TO_CHAR(event_date, 'YYYY-MM-DD') as date, 
-                   event_time as time, event_type as type 
+                   event_time::text as time, event_type as type
             FROM calendar_events ORDER BY event_date ASC
         """)
         res = cursor.fetchall()
@@ -214,7 +235,7 @@ def handle_timetable():
     
     if request.method == 'GET':
         try:
-            cursor.execute("SELECT * FROM timetable_slots ORDER BY day, time_from ASC")
+            cursor.execute("SELECT id, day, time_from::text, time_to::text, subject, type FROM timetable_slots ORDER BY day, time_from ASC")
             res = cursor.fetchall()
             return jsonify(res)
         except Exception as e:
@@ -338,7 +359,7 @@ def update_delete_note(id):
 
 @auth_bp.get('/api/auth/me')
 def teacher_profile():
-    return jsonify(g.teacher)
+    return jsonify(g.account)
 
 
 @auth_bp.get('/api/dashboard/teacher-stats')
@@ -346,12 +367,8 @@ def get_teacher_stats():
     conn = get_db_connection()
     try:
         with conn.cursor() as cursor:
-            cursor.execute("""
-                SELECT COUNT(s.student_id)
-                FROM classrooms c JOIN students s ON c.classroom_id = s.classroom_id
-                WHERE c.teacher_id = %s
-            """, (g.teacher["teacher_id"],))
-            return jsonify(first_name=g.teacher["first_name"], role="teacher",
+            cursor.execute(f"SELECT COUNT(*) FROM ({VISIBLE_STUDENTS}) s", scope_params())
+            return jsonify(first_name=g.account["first_name"], role=g.account["role"],
                            total_students=cursor.fetchone()[0])
     finally:
         release_db_connection(conn)

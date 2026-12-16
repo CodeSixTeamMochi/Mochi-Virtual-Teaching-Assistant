@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { apiFetch, TeacherAccessDenied } from "@/auth/iam";
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate, useOutletContext } from "react-router-dom";
 import { ArrowLeft, Bell, Send, Plus, Check, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -17,7 +19,40 @@ interface Reminder {
   sentAt?: string;
 }
 
+function PreviewReminders() {
+  const navigate = useNavigate();
+  const { data, error, isLoading } = useQuery({
+    queryKey: ["preview-reminders"],
+    retry: false,
+    gcTime: 0,
+    queryFn: async (): Promise<Pick<Reminder, "id" | "title" | "message" | "status">[]> => {
+      const response = await apiFetch("/api/reminders");
+      if (!response.ok) throw new Error("Could not load reminders");
+      return response.json();
+    }
+  });
+  return (
+    <main className="mx-auto max-w-3xl space-y-4 p-6">
+      <Button variant="ghost" onClick={() => navigate("/dashboard")}><ArrowLeft /> Dashboard</Button>
+      <h1 className="text-2xl font-bold">Parent Reminders</h1>
+      {isLoading && <p>Loading reminders…</p>}
+      {error && <p>{error instanceof TeacherAccessDenied ? "Only admins can view reminders without a classroom assignment." : "Could not load reminders."}</p>}
+      {data?.length === 0 && <p>No reminders yet.</p>}
+      {data?.map(item => <Card className="space-y-2 p-4" key={item.id}>
+        <h2 className="font-semibold">{item.title}</h2>
+        <p>{item.message}</p>
+        <p className="text-sm text-muted-foreground">{item.status}</p>
+      </Card>)}
+    </main>
+  );
+}
+
 const RemindersPage = () => {
+  const { readOnly } = useOutletContext<{ readOnly: boolean }>();
+  return readOnly ? <PreviewReminders /> : <LocalReminders />;
+};
+
+function LocalReminders() {
   const navigate = useNavigate();
   const [reminders, setReminders] = useState<Reminder[]>([
     { id: "1", title: "Field Trip Tomorrow", message: "Please prepare lunch box and comfortable shoes for the park visit.", recipientType: "all", status: "sent", sentAt: "Today, 9:00 AM" },

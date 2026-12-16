@@ -1,4 +1,5 @@
 import logging
+from access import VISIBLE_STUDENTS, scope_params
 from flask import Blueprint, request, jsonify
 from visualSearchBackend.services.gemini_service import generate_ai_image
 from visualSearchBackend.services.image_search import search_unsplash, track_unsplash_download
@@ -85,7 +86,7 @@ def save_to_library():
         cursor.execute("""
             INSERT INTO media_assets (file_url, asset_type, search_query, student_id)
             VALUES (%s, %s, %s, %s);
-        """, (data.get('url'), 'generated_search', data.get('query'), 1))
+        """, (data.get('url'), 'generated_search', data.get('query'), None))
         
         conn.commit()
         cursor.close()
@@ -104,7 +105,10 @@ def get_library():
     try:
         cursor = conn.cursor()
         # Fetches saved treasures
-        cursor.execute("SELECT file_url, search_query FROM media_assets")
+        cursor.execute(f"""
+            SELECT file_url, search_query FROM media_assets
+            WHERE student_id IS NULL OR student_id IN (SELECT student_id FROM ({VISIBLE_STUDENTS}) s)
+        """, scope_params())
         rows = cursor.fetchall()
         cursor.close()
         
@@ -129,10 +133,10 @@ def delete_from_library():
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        cursor.execute("""
-            DELETE FROM media_assets 
-            WHERE file_url = %s AND student_id = %s;
-        """, (url, 1))
+        cursor.execute(f"""
+            DELETE FROM media_assets WHERE file_url = %s
+              AND (student_id IS NULL OR student_id IN (SELECT student_id FROM ({VISIBLE_STUDENTS}) s))
+        """, (url, *scope_params()))
         
         conn.commit()
         cursor.close()

@@ -25,8 +25,11 @@ describe("Mochi API client", () => {
 
   it("targets the Flask audience at authorization and code exchange", async () => {
     const { UserManager } = await import("oidc-client-ts");
-    await import("./iam");
+    vi.stubEnv("VITE_IAM_SCOPE", "openid mochi:access mochi:admin");
+    const { adminScope } = await import("./iam");
+    expect(adminScope).toBe("openid mochi:access mochi:admin");
     expect(UserManager).toHaveBeenCalledWith(expect.objectContaining({
+      scope: "openid mochi:access",
       resource: "https://mochi-api.example.com",
       extraTokenParams: { resource: "https://mochi-api.example.com" },
     }));
