@@ -30,3 +30,5 @@ __pycache__/
 *.pyc
 *.pyo
 backend/venv/
+.env
+backend/.env

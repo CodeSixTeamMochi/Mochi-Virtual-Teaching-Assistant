@@ -19,8 +19,15 @@
 </div>
 
 <!-- Add your screenshots to docs/screenshots/ and update the file names below -->
+
 <div align="center">
-  <img src="docs/screenshots/AsgardeoLogin.png" width="420" />
+  <img src="docs/screenshots/HomeSignIn.png" width="420" />
+</div>
+
+<br>
+
+<div align="center">
+  <img src="docs/screenshots/ChoreoIAMLogin.png" width="420" />
   <img src="docs/screenshots/Dashboard.png" width="420" />
 </div>
 
@@ -39,6 +46,7 @@
 </div>
 
 <br>
+
 
 ---
 
