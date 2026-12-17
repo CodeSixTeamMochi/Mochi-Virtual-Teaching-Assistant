@@ -10,7 +10,7 @@ CREATE TABLE teachers (
 );
 CREATE TABLE classrooms (classroom_id serial PRIMARY KEY, teacher_id integer REFERENCES teachers, room_number text);
 CREATE TABLE parents (parent_id serial PRIMARY KEY);
-CREATE TABLE students (student_id serial PRIMARY KEY, name text, parent_id integer REFERENCES parents, classroom_id integer REFERENCES classrooms);
+CREATE TABLE students (student_id serial PRIMARY KEY, name text, status text, parent_id integer REFERENCES parents, classroom_id integer REFERENCES classrooms);
 CREATE TABLE announcements (id serial PRIMARY KEY, title text, created_at timestamp DEFAULT now());
 CREATE TABLE calendar_events (id serial PRIMARY KEY, title text, event_date date, event_time text, event_type text);
 CREATE TABLE timetable_slots (id serial PRIMARY KEY, day text, time_from text, time_to text, subject text, type text);

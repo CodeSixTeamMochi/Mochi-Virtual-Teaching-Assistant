@@ -52,14 +52,14 @@ class LoginTests(SignedTokenTestCase):
 
     def test_invalid_tokens(self):
         for claims in [dict(exp=1), dict(iss="https://other.example"), dict(aud="spa"), dict(aud="http://localhost:5000"),
-                       dict(sub=None), dict(exp=None)]:
+                       dict(sub=None), dict(sub=" "), dict(exp=None)]:
             with self.subTest(claims=claims):
                 self.assertEqual(self.client.get("/api/private", headers=self.headers(**claims)).status_code, 401)
         headers = self.headers()
         headers["Authorization"] = headers["Authorization"].rsplit(".", 1)[0] + ".AAAA"
         self.assertEqual(self.client.get("/api/private", headers=headers).status_code, 401)
 
-    @patch("auth_middleware.find_account")
+    @patch("auth_middleware.find_teacher")
     def test_approval(self, lookup):
         lookup.return_value = None
         self.assertEqual(self.client.get("/api/private", headers=self.headers(scope="openid")).status_code, 403)
@@ -70,21 +70,34 @@ class LoginTests(SignedTokenTestCase):
         self.assertEqual(self.client.get("/api/private", headers=self.headers()).json, lookup.return_value)
 
 
-    @patch("auth_middleware.find_account")
-    def test_signed_scopes_must_match_account(self, lookup):
+    @patch("auth_middleware.find_teacher")
+    def test_admin_requires_both_exact_scopes(self, lookup):
         for role, scope, status in [
             ("admin", "mochi:access mochi:admin", 200),
             ("admin", "mochi:access", 403),
             ("admin", "mochi:access mochi:admin-extra", 403),
             ("admin", "mochi:admin", 403),
             ("admin", ["mochi:access", "mochi:admin"], 403),
-            ("teacher", "mochi:access mochi:admin", 403),
+            ("teacher", "mochi:access mochi:admin", 200),
             ("teacher", "mochi:access", 200),
         ]:
             with self.subTest(role=role, scope=scope):
                 lookup.return_value = {"role": role, "teacher_id": 42}
                 response = self.client.get("/api/private", headers=self.headers(scope=scope, role="admin"))
                 self.assertEqual(response.status_code, status)
+                if status == 200:
+                    expected = "admin" if "mochi:admin" in scope.split() else "teacher"
+                    self.assertEqual(response.json["role"], expected)
+
+    @patch("auth_middleware.find_teacher")
+    def test_admin_ignores_directory_and_rechecks_new_token(self, lookup):
+        lookup.return_value = None
+        headers = self.headers(scope="mochi:access mochi:admin", given_name="Sam")
+        response = self.client.get("/api/private", headers=headers)
+        self.assertEqual(response.json, dict(role="admin", first_name="Sam", teacher_id=None, user_id=None))
+        lookup.assert_not_called()
+        response = self.client.get("/api/private", headers=self.headers(role="admin"))
+        self.assertEqual(response.status_code, 403)
 
 
 if __name__ == "__main__":

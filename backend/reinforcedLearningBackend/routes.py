@@ -29,14 +29,20 @@ def chat_with_mochi():
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
+def assessment_key():
+    # Legacy Neon rows have no primary key. A changed row needs a fresh GET.
+    if "read_only" in g.account:
+        return "md5(ROW(sa.xmin::text, sa.ctid::text, sa.student_id, sa.score, sa.comments)::text)"
+    return "sa.id::text"
+
+
 @rl_bp.route('/speech-assessments', methods=['GET'])
 def get_speech_assessments():
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
         
-        # The shared legacy table lacks an ID. Preview IDs are display-only.
-        assessment_id = "row_number() OVER (ORDER BY sa.student_id)" if g.account.get("read_only") else "sa.id"
+        assessment_id = assessment_key() if "read_only" in g.account else "sa.id"
         cursor.execute(f"""
             SELECT 
                 {assessment_id} AS id,
@@ -82,7 +88,7 @@ def log_successful_assessment():
     finally:
         release_db_connection(conn)
 
-@rl_bp.route('/speech-assessments/<int:id>', methods=['PATCH'])
+@rl_bp.route('/speech-assessments/<id>', methods=['PATCH'])
 def update_assessment(id):
     conn = get_db_connection()
     try:
@@ -92,11 +98,12 @@ def update_assessment(id):
         cursor = conn.cursor()
 
         cursor.execute(f"""
-            UPDATE speech_assessments
-            SET comments = comments || %s
-            WHERE id = %s AND student_id IN (SELECT student_id FROM ({VISIBLE_STUDENTS}) s)
+            UPDATE speech_assessments sa
+            SET comments = COALESCE(comments, '') || %s
+            WHERE {assessment_key()} = %s AND student_id IN (SELECT student_id FROM ({VISIBLE_STUDENTS}) s)
         """, (new_comment_addition, id, *scope_params()))
-        if not cursor.rowcount:
+        if cursor.rowcount != 1:
+            conn.rollback()
             return jsonify(error="Assessment not found"), 404
 
         conn.commit()
@@ -108,16 +115,17 @@ def update_assessment(id):
     finally:
         release_db_connection(conn)
         
-@rl_bp.route('/speech-assessments/<int:id>', methods=['DELETE'])
+@rl_bp.route('/speech-assessments/<id>', methods=['DELETE'])
 def delete_assessment(id):
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
         cursor.execute(f"""
-            DELETE FROM speech_assessments WHERE id = %s
+            DELETE FROM speech_assessments sa WHERE {assessment_key()} = %s
             AND student_id IN (SELECT student_id FROM ({VISIBLE_STUDENTS}) s)
         """, (id, *scope_params()))
-        if not cursor.rowcount:
+        if cursor.rowcount != 1:
+            conn.rollback()
             return jsonify(error="Assessment not found"), 404
         conn.commit()
         cursor.close()

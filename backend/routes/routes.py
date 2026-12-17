@@ -28,9 +28,9 @@ def get_stats():
         """, scope_params())
         counts = cursor.fetchone()
         total = counts['total']
-        present = counts['present'] if g.account.get("read_only") else total
+        present = counts['present'] if "read_only" in g.account else total
         
-        if g.account.get("read_only"):
+        if "read_only" in g.account:
             cursor.execute(f"""
                 SELECT (SELECT count(*) FROM revision_scores rs
                         JOIN ({VISIBLE_STUDENTS}) s USING (student_id)) AS completed,
@@ -118,8 +118,8 @@ def handle_announcements():
         if request.method == 'POST':
             data = request.json
             time_str = datetime.now().strftime("Today · %I:%M %p")
-            cursor.execute("INSERT INTO announcements (title, created_at) VALUES (%s, %s) RETURNING id", 
-                           (data['title'], time_str))
+            cursor.execute("INSERT INTO announcements (title, created_at) VALUES (%s, %s) RETURNING id",
+                           (data['title'], time_str if "read_only" in g.account else datetime.now()))
             new_id = cursor.fetchone()['id']
             conn.commit()
             return jsonify({"id": new_id, "title": data['title'], "time": time_str})

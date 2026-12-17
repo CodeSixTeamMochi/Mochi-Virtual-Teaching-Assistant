@@ -10,7 +10,7 @@ from jwt.exceptions import PyJWKClientConnectionError
 ADMIN_SCOPE = "mochi:admin"
 
 
-def find_account(subject):
+def find_teacher(subject):
     from db import get_db_connection, release_db_connection
 
     conn = get_db_connection()
@@ -18,10 +18,9 @@ def find_account(subject):
         with conn.cursor() as cursor:
             cursor.execute("""
                 SELECT u.user_id, u.first_name, t.teacher_id, lower(u.role)
-                FROM users u LEFT JOIN teachers t ON t.user_id = u.user_id
+                FROM users u JOIN teachers t ON t.user_id = u.user_id
                 WHERE u.asgardeo_id = %s
-                  AND (lower(u.role) = 'admin'
-                       OR (lower(u.role) = 'teacher' AND t.teacher_id IS NOT NULL))
+                  AND lower(u.role) = 'teacher'
                 LIMIT 2
             """, (subject,))
             row = cursor.fetchone()
@@ -61,20 +60,27 @@ def configure_auth(app):
         except (jwt.PyJWTError, ValueError, TypeError):
             return jsonify(error="Invalid or expired access token"), 401
 
+        subject = claims["sub"]
+        if not isinstance(subject, str) or not subject.strip():
+            return jsonify(error="Invalid access token subject"), 401
+
         raw_scope = claims.get("scope")
         permissions = raw_scope.split(" ") if isinstance(raw_scope, str) else []
         if scope not in permissions:
             return jsonify(error="Missing Mochi permission"), 403
+        g.subject = subject
+        if ADMIN_SCOPE in permissions:
+            # Choreo grants Admin access. Never create or consult local Admin rows.
+            name = claims.get("given_name")
+            g.account = dict(role="admin", teacher_id=None, user_id=None,
+                             first_name=name.strip() if isinstance(name, str) and name.strip() else "Admin")
+            return
+
         try:
-            account = find_account(claims["sub"])
+            account = find_teacher(subject)
         except Exception:
             app.logger.exception("Account lookup failed")
             return jsonify(error="Account directory unavailable"), 503
-        if not account:
-            return jsonify(error="Account approval required"), 403
-
-        expected_role = "admin" if ADMIN_SCOPE in permissions else "teacher"
-        if account["role"] != expected_role:
-            return jsonify(error="Account role and IAM permissions disagree"), 403
-        g.subject = claims["sub"]
+        if not account or account["role"] != "teacher" or account["teacher_id"] is None:
+            return jsonify(error="Teacher assignment required"), 403
         g.account = account

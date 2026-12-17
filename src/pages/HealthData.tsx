@@ -177,9 +177,10 @@ const HealthData = () => {
           if (m.id === medicationId) {
             return {
               ...m,
-              status: status,
-              seenAt: response.seenAt || m.seenAt,
-              completedAt: response.completedAt || m.completedAt,
+              id: String(response.id),
+              status,
+              seenAt: response.seenAt,
+              completedAt: response.completedAt,
             };
           }
           return m;

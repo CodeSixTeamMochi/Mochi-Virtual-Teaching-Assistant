@@ -1,8 +1,19 @@
-"""Optional, read-only data source for two explicitly mapped Development users."""
+"""Development Neon access for the mapped teacher and IAM Admins."""
 import os
 
 from flask import g, jsonify, request
 from psycopg2 import pool
+from psycopg2.extensions import parse_dsn
+from dotenv import dotenv_values
+from pathlib import Path
+
+
+def application_dsn():
+    private = Path(__file__).with_name(".env.mochi.local")
+    dsn = os.getenv("MOCHI_APP_DATABASE_URL") or dotenv_values(private).get("MOCHI_APP_DATABASE_URL")
+    if not dsn or parse_dsn(dsn).get("user") != "mochi_app":
+        raise RuntimeError("Neon writes require the dedicated mochi_app login")
+    return dsn
 
 
 def configure_preview(app):
@@ -10,32 +21,35 @@ def configure_preview(app):
         return
 
     teacher = os.environ["PREVIEW_TEACHER_SUB"]
-    admin = os.environ["PREVIEW_ADMIN_SUB"]
     teacher_id = int(os.environ["PREVIEW_TEACHER_ID"])
     institute_id = int(os.environ["PREVIEW_INSTITUTE_ID"])
-    if not teacher or not admin or teacher == admin:
-        raise RuntimeError("Two distinct preview subjects are required")
-    data = pool.ThreadedConnectionPool(1, 10, dsn=os.environ["DATABASE_URL"],
+    if not teacher.strip():
+        raise RuntimeError("A preview teacher subject is required")
+    writable = os.getenv("MOCHI_NEON_WRITES") == "1"
+    dsn = application_dsn() if writable else os.environ["DATABASE_URL"]
+    data = pool.ThreadedConnectionPool(1, 10, dsn=dsn,
                                       connect_timeout=8, sslmode="require")
     app.config["NEON_PREVIEW"] = True
+    app.config["NEON_WRITES"] = writable
 
-    # Registered after authentication. The local directory still checks the
-    # account and the signed IAM scopes before any Neon data is accessible.
+    # Registered after configure_auth resolves the signed scopes and role.
     @app.before_request
     def preview():
         if request.method == "OPTIONS" or request.endpoint in ("health", "home"):
             return
-        if request.method != "GET":
+        mutation = request.method not in ("GET", "HEAD")
+        if mutation and not writable:
             return jsonify(error="Neon preview is read-only"), 405, {"Allow": "GET, OPTIONS"}
-        if (g.subject, g.account["role"]) not in ((teacher, "teacher"), (admin, "admin")):
+        is_teacher = g.account["role"] == "teacher"
+        if g.account["role"] != "admin" and not (is_teacher and g.subject == teacher):
             return jsonify(error="No preview assignment"), 403
-        g.account["read_only"] = True
+        g.account["read_only"] = not writable
         g.account["teacher_id"] = None
         try:
             conn = data.getconn()
             g.preview_connection = conn
-            conn.set_session(readonly=True, isolation_level="REPEATABLE READ")
-            if g.subject == teacher:
+            conn.set_session(readonly=not mutation, isolation_level="REPEATABLE READ")
+            if is_teacher:
                 # Check for a newly linked owner in the same snapshot as the
                 # data queries. Never silently choose a different teacher.
                 with conn.cursor() as cursor:

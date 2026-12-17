@@ -48,7 +48,7 @@ def get_medications():
         medications = cursor.fetchall()
 
     return jsonify([{
-        'id': str(row[0]) if row[0] else str(row[1]),
+        'id': str(row[0]) if row[0] else f"schedule-{row[1]}",
         'scheduleId': row[1],
         'administeredAt': row[2].isoformat() if row[2] else None,
         'status': row[3] or 'pending',
@@ -123,7 +123,8 @@ def add_medication():
 
 
 @medications_bp.route('/api/medications/<int:medication_id>/status', methods=['PUT'])
-def update_medication_status(medication_id):
+@medications_bp.put('/api/medications/schedule-<int:schedule_id>/status')
+def update_medication_status(medication_id=None, schedule_id=None):
     data = request.json
     status = data.get('status')
 
@@ -131,6 +132,22 @@ def update_medication_status(medication_id):
         return jsonify({'error': 'Invalid status'}), 400
 
     with medication_cursor() as cursor:
+        if schedule_id is not None:
+            # A schedule ID must never be treated as another student's log ID.
+            cursor.execute(f"""
+                SELECT ms.schedule_id FROM medication_schedules ms
+                JOIN ({VISIBLE_STUDENTS}) s USING (student_id)
+                WHERE ms.schedule_id = %s AND NOT EXISTS (
+                    SELECT 1 FROM medication_logs WHERE schedule_id = ms.schedule_id
+                ) FOR UPDATE OF ms
+            """, (*scope_params(), schedule_id))
+            if not cursor.fetchone():
+                return jsonify(error="Schedule unavailable. Refresh medications."), 404
+            cursor.execute("""
+                INSERT INTO medication_logs (schedule_id, status, notes)
+                VALUES (%s, 'pending', '') RETURNING log_id
+            """, (schedule_id,))
+            medication_id = cursor.fetchone()[0]
         cursor.execute(f"""
             UPDATE medication_logs m
             SET status = change.status,

@@ -1,6 +1,6 @@
 # Mochi VTA login for local development
 
-An administrator provisions each account. Each user needs a Development IAM account, the API permission and a matching PostgreSQL record. Login never creates records. Use test data only.
+Choreo IAM manages Admin access. Teachers also need a local PostgreSQL account linked to their teacher record. Login never creates records. Use test data only.
 
 ## 1. Configure the Development application
 
@@ -41,35 +41,31 @@ In a second terminal at the repository root, run `npm ci` and `npm run dev`. Ope
 ## 4. Verify
 
 - Open a private page in a fresh browser session. Sign in and confirm you return to that page only after the account check succeeds.
-- Confirm there is no signup option. Try an IAM account without a teacher record and verify that access is denied unless the account is explicitly provisioned as an admin. Repeat login with the approved teacher and confirm the database counts do not change.
+- Confirm there is no signup option. Try an IAM account without a teacher record and verify that access is denied unless Choreo grants both Admin scopes. Repeat login with the approved teacher and confirm the database counts do not change.
 - The public `GET /api/health` should return 200. Protected endpoints require a bearer access token. A 401 indicates missing or failed token validation. A 403 indicates a missing permission or approved account. A 503 indicates unavailable keys or database access.
 - Run `npm test` at the repository root and `python -m unittest test_iam` inside `backend`. These checks use synthetic credentials.
 
 
 ## 5. Admin access
 
-Every protected request requires a verified access token with `mochi:access`. Flask matches its subject to the local account and checks the signed scopes against `users.role` on every request.
+Every protected request requires a verified access token with `mochi:access`. Flask grants Admin access when the verified token also contains the exact `mochi:admin` scope. Otherwise it checks for a linked local Teacher by subject.
 
 | Sign-in action | Required database role | Granted Mochi scopes |
 | --- | --- | --- |
 | Sign in | teacher with teacher row | `mochi:access` only |
-| Admin sign in | admin | `mochi:access` and `mochi:admin` |
+| Admin sign in | None | `mochi:access` and `mochi:admin` |
 
-Flask returns HTTP 403 when the signed scopes disagree with the database role. Mochi also checks the role from `/api/auth/me` against the sign-in option saved for the tab. If Choreo grants only teacher access after Admin sign in, the app displays Access denied. Sign out and use the matching option. The button choice cannot grant API permissions. Keep `VITE_IAM_SCOPE` and `IAM_REQUIRED_SCOPE` at their standard values. These checks protect application requests. Direct database access and edits to classroom assignments still require separate database controls.
+A local Admin row cannot grant access. Existing Admin rows can remain in place. Mochi also checks the role from `/api/auth/me` against the sign-in option saved for the tab. If Choreo grants only teacher access after Admin sign in, the app displays Access denied. Sign out and use the matching option. The button choice cannot grant API permissions. Keep `VITE_IAM_SCOPE` and `IAM_REQUIRED_SCOPE` at their standard values. These checks protect application requests. Direct database access and edits to classroom assignments still require separate database controls.
 
 - **Teacher** is the default. Teachers need a linked teacher row. They can access students through classrooms assigned to their teacher ID, including related health, medication, speech and progress records. A teacher without a classroom sees an empty roster. Teachers see their own revision games.
 - **Admin** can use all Mochi application routes across institutes, including unassigned students. An admin does not need a teacher row. This grants no Choreo console or database administration privileges.
 - Lessons, announcements, calendars, timetables, emergency contacts and library images without a student link remain shared. Newly saved library images have no student link.
 
-In **Resource servers → Mochi VTA Backend API**, add a permission with scope `mochi:admin`. Grant both scopes to **Admin** and only `mochi:access` to **Teacher**. Assign a separate user to Admin. Check the application's API access and deploy the changes to Development. Verify the subject. From the backend directory, provision the local account with the following command, substituting the approved user's details.
-
-```sh
-python manage_teachers.py add --role admin --subject 'IAM_SUBJECT' --email 'admin@example.org' --first-name Admin --last-name Example
-```
+In **Resource servers → Mochi VTA Backend API**, add a permission with scope `mochi:admin`. Grant both scopes to **Admin** and only `mochi:access` to **Teacher**. In **Roles → Admin → Assignments → Users**, add each authorized person. Check the application's API access and deploy the changes to Development. Restart Flask once when upgrading to this version. Subsequent Admin changes only require a fresh token. Sign out and choose **Admin sign in**.
 
 Verify with fresh Development sessions. Teacher1 must receive only the base Mochi permission even if requesting admin access, or Choreo must reject that request. Stop rollout if Choreo grants Teacher1 the admin scope. An approved admin using **Admin sign in** should get both scopes and an admin response from `/api/auth/me`. Never share raw tokens.
 
-Keep Teacher1 as a teacher. Remove the local admin grant when revoking admin access, even if the IAM role changes. Revoke the IAM permission as well when removing all app access.
+To revoke Admin access, remove the assignment in Choreo and deploy. Flask validates JWTs locally, so an already issued Admin token can remain valid until expiry. A new token with only the base scope requires a valid Teacher mapping.
 
 Run `MOCHI_ROLE_TESTS=1 python -m unittest test_iam test_roles` with the local test database running. The tests use temporary PostgreSQL tables and synthetic users.
 
@@ -77,9 +73,20 @@ Run `MOCHI_ROLE_TESTS=1 python -m unittest test_iam test_roles` with the local t
 
 The default mode uses only the isolated local database. Set `MOCHI_NEON_PREVIEW=1` in the ignored backend environment file and restart Flask to show existing Neon data. Set it back to `0` and restart to return to local records. Keep the local PostgreSQL service running in both modes.
 
-- `MOCHI_TEST_DATABASE_URL` remains the account directory. Only the two approved subjects configured in `PREVIEW_TEACHER_SUB` and `PREVIEW_ADMIN_SUB` may view Neon. Both still require the expected local role and signed Choreo scopes.
+- `MOCHI_TEST_DATABASE_URL` remains the account directory. Only the Teacher path uses `PREVIEW_TEACHER_SUB`. A token with both signed scopes grants Admin access regardless of any Teacher mapping. The old `PREVIEW_ADMIN_SUB` setting is ignored.
 - `PREVIEW_TEACHER_ID` and `PREVIEW_INSTITUTE_ID` select the existing teacher in Neon. Each request checks that the teacher has no matching user and the institute agrees with all assigned classes and students. A changed link or inconsistent assignment denies access. The mapping lives in local configuration only.
 - `DATABASE_URL` is used for read-only transactions. Only GET and OPTIONS are allowed. Features using POST, including AI generation, cannot be used in preview. The Admin sees all classrooms and student records available through existing views. Reminders lack classroom ownership and are restricted to Admin. Health and speech dashboard links use database-backed views.
 - This does not restrict the privileges of the Neon credential outside the app. Keep it private. Before enabling any production writes, use a dedicated least-privilege role, resolve stale account references, verify active users and handle schema differences such as missing assessment IDs and required game owners.
 
 Run `python -m unittest test_iam test_neon_preview` from the backend directory for offline checks. The preview tests simulate database connections.
+
+## 7. Development writes on Neon
+
+With the account directory and teacher mapping above in place, run `python provision_app_role.py` once from the backend directory as the database owner. This creates a restricted login and saves its generated connection string in the private, ignored file `backend/.env.mochi.local`. Keep that file out of version control. For an existing login, supply its connection string as `MOCHI_APP_DATABASE_URL` instead. Set both `MOCHI_NEON_PREVIEW=1` and `MOCHI_NEON_WRITES=1` and restart Flask. To return to preview, set `MOCHI_NEON_WRITES=0` and restart.
+
+- Both roles keep the pre-IAM operations on shared lessons, announcements, calendar events, timetable slots, weekly notes, emergency contacts and shared library images. Edits and deletions affect everyone.
+- Teachers can update attendance, health profiles, medication logs, speech assessments and revision progress for their assigned students. Admins can access all students. When creating an activity through the Neon API as Admin, supply an existing integer `teacher_id`. Teacher requests always use their own assignment.
+- Neon speech assessment IDs expire on edits. Fetch the list again after updating. Legacy parent reminders remain Admin-only and read-only because they have no classroom mapping or prior database write API.
+- Flask checks class access. The shared application login can access records across classes, so protect its secret. It cannot change user roles or classroom assignments. Keep owner credentials separate from the running app where possible.
+
+Run `MOCHI_ROLE_TESTS=1 python -B -m unittest test_iam test_neon_preview test_roles` against the isolated local PostgreSQL database. The role tests use temporary tables.

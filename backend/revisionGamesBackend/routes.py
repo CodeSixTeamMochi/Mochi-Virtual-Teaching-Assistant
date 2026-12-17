@@ -25,6 +25,14 @@ def save_activity():
     try:
         # Using RealDictCursor allows us to access columns by name (e.g., row['game_id'])
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            owner = g.account["teacher_id"]
+            if g.account["role"] == "admin" and ("read_only" in g.account or "teacher_id" in data):
+                owner = data.get("teacher_id")
+                if type(owner) is not int:
+                    return jsonify(error="Select a teacher for this activity"), 400
+                cur.execute("SELECT 1 FROM teachers WHERE teacher_id = %s", (owner,))
+                if not cur.fetchone():
+                    return jsonify(error="Teacher not found"), 404
             # name -> title | description -> instructions | questions -> image_urls (JSONB)
             cur.execute(
                 """
@@ -33,7 +41,7 @@ def save_activity():
                 RETURNING game_id, title, created_at
                 """,
                 (
-                    g.account["teacher_id"],
+                    owner,
                     data.get("name", "Untitled Game"),
                     data.get("description", ""),
                     json.dumps(data.get("questions", [])) # Stores the entire question array as JSONB
@@ -129,7 +137,6 @@ def save_progress():
                 return jsonify(error="Student not found"), 404
             cur.execute("""
                 SELECT 1 FROM revision_games WHERE game_id = %s AND (%s OR teacher_id = %s)
-                FOR SHARE
             """, (data.get("game_id"), *scope_params()))
             if not cur.fetchone():
                 return jsonify(error="Game not found"), 404

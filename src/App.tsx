@@ -31,9 +31,9 @@ import TimetablePage from "./pages/TimetablePage";
 const queryClient = new QueryClient();
 
 function DataPage({ page }: { page: "health" | "speech" }) {
-  const { readOnly } = useOutletContext<{ readOnly: boolean }>();
-  if (page === "health") return readOnly ? <HealthData /> : <HealthDataPage />;
-  return readOnly ? <PhoneticDashboard /> : <SpeechReportsPage />;
+  const { neon } = useOutletContext<{ neon: boolean }>();
+  if (page === "health") return neon ? <HealthData /> : <HealthDataPage />;
+  return neon ? <PhoneticDashboard /> : <SpeechReportsPage />;
 }
 
 const App = () => (

@@ -48,8 +48,8 @@ function PreviewReminders() {
 }
 
 const RemindersPage = () => {
-  const { readOnly } = useOutletContext<{ readOnly: boolean }>();
-  return readOnly ? <PreviewReminders /> : <LocalReminders />;
+  const { neon } = useOutletContext<{ neon: boolean }>();
+  return neon ? <PreviewReminders /> : <LocalReminders />;
 };
 
 function LocalReminders() {

@@ -15,12 +15,12 @@ VISIBLE_STUDENTS = """
 
 
 def can_write_student(cursor, student_id):
-    """Keep the assignment stable until the caller commits or rolls back."""
+    """Check assignment in the request snapshot and lock the student row."""
     if g.account["role"] == "admin":
         cursor.execute("SELECT 1 FROM students WHERE student_id = %s FOR SHARE", (student_id,))
     else:
         cursor.execute("""
             SELECT 1 FROM students s JOIN classrooms c USING (classroom_id)
-            WHERE s.student_id = %s AND c.teacher_id = %s FOR SHARE
+            WHERE s.student_id = %s AND c.teacher_id = %s FOR SHARE OF s
         """, (student_id, g.account["teacher_id"]))
     return cursor.fetchone() is not None

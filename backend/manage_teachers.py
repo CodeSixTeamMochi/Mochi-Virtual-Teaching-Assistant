@@ -1,17 +1,15 @@
-"""Local administrator commands. No password or IAM token is stored."""
+"""Local teacher provisioning. Manage Admins in Choreo IAM. No password or IAM token is stored."""
 import argparse
 from pathlib import Path
 
 from db import get_db_connection, release_db_connection
 
 
-def add_account(cursor, subject, email, first_name, last_name, role):
+def add_teacher(cursor, subject, email, first_name, last_name):
     cursor.execute("""
         INSERT INTO users (asgardeo_id, email, first_name, last_name, role)
-        VALUES (%s, %s, %s, %s, %s) RETURNING user_id
-    """, (subject, email, first_name, last_name, role))
-    if role == "admin":
-        return
+        VALUES (%s, %s, %s, %s, 'teacher') RETURNING user_id
+    """, (subject, email, first_name, last_name))
     cursor.execute("INSERT INTO teachers (user_id, full_name) VALUES (%s, %s)",
                    (cursor.fetchone()[0], f"{first_name} {last_name}"))
 
@@ -21,7 +19,6 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init", help="Initialize an empty test database once")
     teacher = commands.add_parser("add")
-    teacher.add_argument("--role", choices=["teacher", "admin"], default="teacher")
     for field in ("subject", "email", "first-name", "last-name"):
         teacher.add_argument("--" + field, required=True)
     args = parser.parse_args()
@@ -31,7 +28,7 @@ def main():
             if args.command == "init":
                 cursor.execute(Path(__file__).with_name("iam_test.sql").read_text())
             else:
-                add_account(cursor, args.subject, args.email, args.first_name, args.last_name, args.role)
+                add_teacher(cursor, args.subject, args.email, args.first_name, args.last_name)
     finally:
         release_db_connection(conn)
 

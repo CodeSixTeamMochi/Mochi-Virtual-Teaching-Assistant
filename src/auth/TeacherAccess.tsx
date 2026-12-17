@@ -16,7 +16,7 @@ export function TeacherAccess() {
 function AccountCheck() {
   const logout = useLogout();
   const requested = requestedSignInRole();
-  const [readOnly, setReadOnly] = useState(false);
+  const [readOnly, setReadOnly] = useState<boolean>();
   const [access, setAccess] = useState("checking");
 
   useEffect(() => {
@@ -26,7 +26,7 @@ function AccountCheck() {
         if (!response.ok) throw new Error("Profile unavailable");
         const account = await response.json();
         if (controller.signal.aborted) return;
-        setReadOnly(account?.read_only === true);
+        setReadOnly(account?.read_only);
         setAccess(requested && account?.role === requested ? "approved" : "mismatch");
       })
       .catch(error => {
@@ -42,7 +42,7 @@ function AccountCheck() {
       {readOnly && <div role="status" className="bg-sky-950 px-3 py-1 text-center text-sm text-white">
         Neon preview · Read only · Changes cannot be saved
       </div>}
-      <Outlet context={{ readOnly }} />
+      <Outlet context={{ readOnly: readOnly === true, neon: typeof readOnly === "boolean" }} />
     </>
   );
   if (access === "mismatch" || access === "denied") {
